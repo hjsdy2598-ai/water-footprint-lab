@@ -157,7 +157,146 @@ async function loadProducts() {
     put("product-load", "제품 CSV를 읽지 못했습니다. " + error.message);
   }
 }
+const scenarioColumns = ["scenario", "direct_m3_day", "power_kwh_day"];
+const scenarioNames = new Map([
+  ["baseline", "기준"],
+  ["process", "공정 개선"],
+  ["electricity", "전력 개선"],
+]);
+const scenarioNumber = new Intl.NumberFormat("ko-KR", {
+  maximumSignificantDigits: 12,
+});
 
+function requiredScenarioNumber(raw, label) {
+  const value = coefficient((raw ?? "").trim(), label);
+  if (value === null) {
+    throw new Error(`${label}: 빈칸은 허용되지 않습니다.`);
+  }
+  return value; // 0도 유효
+}
+
+function drawScenarioChart(rows) {
+  const canvas = byId("scenario-chart");
+  const left = 145;
+  const top = 46;
+  const rowHeight = 38;
+  const plotWidth = canvas.width - left - 35;
+  const bottom = top + rows.length * rowHeight;
+
+  canvas.height = bottom + 46;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    canvas.hidden = true;
+    return; // 그래프를 그릴 수 없어도 표는 표시
+  }
+
+  // 모든 값이 0이어도 0으로 나누지 않도록 축 범위를 지정합니다.
+  const maxTotal = rows.reduce((max, row) => Math.max(max, row.T), 0);
+  const axisMax = maxTotal > 0 ? maxTotal : 1;
+  const scale = value => (value / axisMax) * plotWidth;
+
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.font = "15px sans-serif";
+  ctx.textBaseline = "middle";
+
+  ctx.fillStyle = "#217052";
+  ctx.fillRect(left, 14, 16, 16);
+  ctx.fillStyle = "#20312d";
+  ctx.fillText("직접(D)", left + 22, 22);
+  ctx.fillStyle = "#2563a8";
+  ctx.fillRect(left + 110, 14, 16, 16);
+  ctx.fillStyle = "#20312d";
+  ctx.fillText("간접(I)", left + 132, 22);
+
+  const tickNumber = new Intl.NumberFormat("ko-KR", {
+    maximumSignificantDigits: 4,
+  });
+  ctx.textAlign = "center";
+  for (let tick = 0; tick <= 4; tick += 1) {
+    const fraction = tick / 4;
+    const x = left + fraction * plotWidth;
+    ctx.fillStyle = "#d7e0dd";
+    ctx.fillRect(x, top, 1, bottom - top);
+    ctx.fillStyle = "#20312d";
+    ctx.fillText(tickNumber.format(axisMax * fraction), x, bottom + 13, 105);
+  }
+  ctx.fillText("m³/일", left + plotWidth / 2, bottom + 34);
+
+  rows.forEach(({ name, D, I }, index) => {
+    const y = top + index * rowHeight + 8;
+    const directWidth = scale(D);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#20312d";
+    ctx.fillText(name, left - 12, y + 11, left - 20);
+
+    ctx.fillStyle = "#217052";
+    ctx.fillRect(left, y, directWidth, 22);
+    ctx.fillStyle = "#2563a8";
+    ctx.fillRect(left + directWidth, y, scale(I), 22);
+  });
+}
+
+async function loadScenarios() {
+  const status = byId("scenario-status");
+  const results = byId("scenario-results");
+
+  try {
+    const raw = await readTable("./data/scenarios.csv", scenarioColumns);
+
+    // 같은 이름처럼 보이지만, 첨부 CSV에는 숫자 1이 들어 있습니다.
+    const waterKey = Object.hasOwn(raw[0], "water_l_kwh")
+      ? "water_l_kwh"
+      : Object.hasOwn(raw[0], "water_1_kwh")
+        ? "water_1_kwh"
+        : null;
+    if (waterKey === null) {
+      throw new Error("전력 물 원단위 열(water_l_kwh 또는 water_1_kwh)이 없습니다.");
+    }
+
+    const rows = raw.map((row, index) => {
+      const label = `시나리오 자료 ${index + 1}번째 행`;
+      const id = row.scenario.trim();
+      if (!id) throw new Error(`${label}의 scenario가 비어 있습니다.`);
+
+      const D = requiredScenarioNumber(row.direct_m3_day, `${label} direct_m3_day`);
+      const power = requiredScenarioNumber(row.power_kwh_day, `${label} power_kwh_day`);
+      const water = requiredScenarioNumber(row[waterKey], `${label} ${waterKey}`);
+      const I = (power * water) / 1000;
+      const T = D + I;
+
+      if (!Number.isFinite(I) || !Number.isFinite(T)) {
+        throw new Error(`${label}의 계산 결과가 표시 가능한 범위를 벗어났습니다.`);
+      }
+      return { name: scenarioNames.get(id) ?? id, D, I, T };
+    });
+
+    const tableRows = rows.map(({ name, D, I, T }) => {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = name;
+      tr.append(th);
+
+      for (const value of [D, I, T]) {
+        const td = document.createElement("td");
+        td.textContent = scenarioNumber.format(value);
+        tr.append(td);
+      }
+      return tr;
+    });
+
+    byId("scenario-rows").replaceChildren(...tableRows);
+    drawScenarioChart(rows);
+    results.hidden = false;
+    status.hidden = true;
+  } catch (error) {
+    results.hidden = true;
+    status.hidden = false;
+    put("scenario-status", "시나리오 자료를 표시할 수 없습니다. " + error.message);
+  }
+}
 const tabs = [byId("tab-food"), byId("tab-industry")];
 function activate(index) {
   tabs.forEach((tab, i) => {
@@ -209,3 +348,6 @@ byId("product-select").addEventListener("change", showProduct);
 byId("quantity").addEventListener("input", showProduct);
 loadFoods();
 loadProducts();
+loadFoods();
+loadProducts();
+loadScenarios();
