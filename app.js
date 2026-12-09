@@ -177,64 +177,82 @@ function requiredScenarioNumber(raw, label) {
 
 function drawScenarioChart(rows) {
   const canvas = byId("scenario-chart");
-  const left = 145;
-  const top = 46;
-  const rowHeight = 38;
-  const plotWidth = canvas.width - left - 35;
-  const bottom = top + rows.length * rowHeight;
+  canvas.width = 720;
+  canvas.height = 360;
 
-  canvas.height = bottom + 46;
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    canvas.hidden = true;
-    return; // 그래프를 그릴 수 없어도 표는 표시
-  }
+  if (!ctx) return;
 
-  // 모든 값이 0이어도 0으로 나누지 않도록 축 범위를 지정합니다.
+  const left = 80;
+  const right = 690;
+  const top = 65;
+  const bottom = 305;
+  const plotHeight = bottom - top;
+
   const maxTotal = rows.reduce((max, row) => Math.max(max, row.T), 0);
   const axisMax = maxTotal > 0 ? maxTotal : 1;
-  const scale = value => (value / axisMax) * plotWidth;
+  const heightOf = value => (value / axisMax) * plotHeight;
+  const format = new Intl.NumberFormat("ko-KR", {
+    maximumSignificantDigits: 4,
+  });
+
+  const directColor = "#217052";
+  const indirectColor = "#2563a8";
+  const textColor = "#20312d";
 
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.font = "15px sans-serif";
+  ctx.font = "16px sans-serif";
   ctx.textBaseline = "middle";
 
-  ctx.fillStyle = "#217052";
-  ctx.fillRect(left, 14, 16, 16);
-  ctx.fillStyle = "#20312d";
-  ctx.fillText("직접(D)", left + 22, 22);
-  ctx.fillStyle = "#2563a8";
-  ctx.fillRect(left + 110, 14, 16, 16);
-  ctx.fillStyle = "#20312d";
-  ctx.fillText("간접(I)", left + 132, 22);
+  // 범례와 세로축 단위
+  ctx.textAlign = "left";
+  ctx.fillStyle = directColor;
+  ctx.fillRect(left, 16, 16, 16);
+  ctx.fillStyle = textColor;
+  ctx.fillText("직접(D)", left + 23, 24);
+  ctx.fillStyle = indirectColor;
+  ctx.fillRect(left + 112, 16, 16, 16);
+  ctx.fillStyle = textColor;
+  ctx.fillText("간접(I)", left + 135, 24);
+  ctx.textAlign = "right";
+  ctx.fillText("m³/일", left - 10, top - 24);
 
-  const tickNumber = new Intl.NumberFormat("ko-KR", {
-    maximumSignificantDigits: 4,
-  });
-  ctx.textAlign = "center";
+  // 세로축 눈금과 가로 격자선
   for (let tick = 0; tick <= 4; tick += 1) {
-    const fraction = tick / 4;
-    const x = left + fraction * plotWidth;
+    const value = axisMax * (tick / 4);
+    const y = bottom - heightOf(value);
     ctx.fillStyle = "#d7e0dd";
-    ctx.fillRect(x, top, 1, bottom - top);
-    ctx.fillStyle = "#20312d";
-    ctx.fillText(tickNumber.format(axisMax * fraction), x, bottom + 13, 105);
+    ctx.fillRect(left, y, right - left, 1);
+    ctx.fillStyle = textColor;
+    ctx.fillText(format.format(value), left - 10, y);
   }
-  ctx.fillText("m³/일", left + plotWidth / 2, bottom + 34);
 
-  rows.forEach(({ name, D, I }, index) => {
-    const y = top + index * rowHeight + 8;
-    const directWidth = scale(D);
+  ctx.fillRect(left, top, 1, plotHeight);
+  ctx.fillRect(left, bottom, right - left, 1);
 
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#20312d";
-    ctx.fillText(name, left - 12, y + 11, left - 20);
+  // 시나리오마다 막대 하나: 아래에 D, 그 위에 I
+  const slotWidth = (right - left) / rows.length;
+  const barWidth = Math.min(100, slotWidth * 0.6);
 
-    ctx.fillStyle = "#217052";
-    ctx.fillRect(left, y, directWidth, 22);
-    ctx.fillStyle = "#2563a8";
-    ctx.fillRect(left + directWidth, y, scale(I), 22);
+  rows.forEach(({ name, D, I, T }, index) => {
+    const center = left + (index + 0.5) * slotWidth;
+    const x = center - barWidth / 2;
+    const directHeight = heightOf(D);
+    const indirectHeight = heightOf(I);
+
+    ctx.fillStyle = directColor;
+    ctx.fillRect(x, bottom - directHeight, barWidth, directHeight);
+
+    ctx.fillStyle = indirectColor;
+    ctx.fillRect(
+      x, bottom - directHeight - indirectHeight, barWidth, indirectHeight
+    );
+
+    ctx.fillStyle = textColor;
+    ctx.textAlign = "center";
+    ctx.fillText(name, center, bottom + 24, slotWidth - 8);
+    ctx.fillText(format.format(T), center, bottom - heightOf(T) - 12);
   });
 }
 
