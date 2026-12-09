@@ -115,6 +115,49 @@
         </form>
         <details class="disclosure"><summary>공시 소비량 확인</summary><p><strong id="reported-consumption">16,566</strong>천 m³/년 · 수자원 공시의 ‘국내’ 행, ‘2025’ 열</p></details>
       </section>
+      <section class="card" aria-labelledby="scenario-title">
+  <h2 id="scenario-title">하루 물 소비 비교</h2>
+  <p class="subtext">
+    D는 직접 물 소비량, I는 전력 사용에 따른 간접 물 소비량,
+    T는 두 값의 합입니다.
+  </p>
+  <p id="scenario-status" class="notice" role="status">
+    시나리오 자료를 불러오는 중입니다.
+  </p>
+
+  <div id="scenario-results" hidden>
+    <div style="overflow-x: auto">
+      <table>
+        <caption>시나리오별 하루 물 소비량 (m³/일)</caption>
+        <thead>
+          <tr>
+            <th scope="col">시나리오</th>
+            <th scope="col">직접 (D)</th>
+            <th scope="col">간접 (I)</th>
+            <th scope="col">합계 (T)</th>
+          </tr>
+        </thead>
+        <tbody id="scenario-rows"></tbody>
+      </table>
+    </div>
+
+    <figure style="margin: 1rem 0 0">
+      <figcaption id="scenario-chart-title">
+        직접(D)·간접(I) 물 소비량 누적 막대 (m³/일)
+      </figcaption>
+      <canvas id="scenario-chart" width="720" height="220"
+              style="display: block; width: 100%; height: auto"
+              role="img" aria-labelledby="scenario-chart-title"
+              aria-describedby="scenario-chart-note">
+        그래프의 수치는 위 표에서 확인할 수 있습니다.
+      </canvas>
+      <p id="scenario-chart-note" class="subtext">
+        초록색은 직접(D), 파란색은 간접(I)입니다.
+        막대 전체 길이는 합계(T)이며, 정확한 수치는 위 표에서 확인할 수 있습니다.
+      </p>
+    </figure>
+  </div>
+</section>
     </section>
   </main>
 </body>
